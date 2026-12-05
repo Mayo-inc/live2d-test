@@ -2,9 +2,10 @@
 //
 // Ein Live2D-Modell schwebt über dem Desktop, wie bei VTube Studio:
 //   - folgt der Maus, mit der Webcam auch deinem Gesicht (Face-Tracking, Kamera-Knopf in der Avatar-Leiste)
+//   - Lip-Sync: mit dem Mikrofon bewegt sich der Mund, wenn du sprichst
 //   - ziehen zum Verschieben, Mausrad für die Größe, eigenes Modell (.zip) über die Avatar-Leiste
 //   - reagiert auf Klicks, osu!-Kiai, neue Fenster und wenn du zurückkommst
-//   - zwei Desktop-Verknüpfungen: „Avatar“ (ein-/ausblenden) und „Face-Tracking“ (Kamera an/aus)
+//   - drei Desktop-Verknüpfungen: „Avatar“ (ein-/ausblenden), „Face-Tracking“ (Kamera) und „Lip-Sync“ (Mikrofon)
 // Was der Avatar sagt und welche Bewegungen er nimmt, steht in avatar.json.
 using System.Text.Json;
 using AstrieOS;
@@ -14,6 +15,7 @@ var zufall = Random.Shared;
 Wert modell = Wert.Leer;     // Ergebnis von Avatar.Laden / Avatar.Info
 var sichtbar = true;
 var tracking = false;
+var mikrofon = false;
 var letzteFensterReaktion = DateTime.MinValue;
 
 bool Geladen() => modell["geladen"].Wahr();
@@ -36,6 +38,7 @@ Astrie.On("start", async _ =>
 
     await VerknuepfungAvatar();
     await VerknuepfungTracking();
+    await VerknuepfungMikrofon();
     if (sichtbar) await Sagen("start");
 });
 
@@ -45,7 +48,8 @@ async Task ModellLaden()
     {
         modell = await Astrie.Avatar.Laden(einstellungen.Modell);
         if (Geladen())
-            Astrie.Log($"Modell „{modell["name"].Text("?")}“ geladen ({modell["quelle"].Text()}), Bewegungen: {modell["bewegungen"].Json}");
+            Astrie.Log($"Modell „{modell["name"].Text("?")}“ geladen (Cubism {modell["cubism"].Text("?")}, {modell["quelle"].Text()}" +
+                $"{(modell["erzeugt"].Wahr() ? ", Einstellungen erzeugt" : "")}), Bewegungen: {modell["bewegungen"].Json}");
         else
             Astrie.Log("Noch kein Modell. In der Avatar-Leiste „Modell wählen“ (ZIP mit einer .model3.json) oder in avatar.json „modell“ setzen.");
     }
@@ -68,6 +72,9 @@ Astrie.On("desktop.verknuepfung", async daten =>
         case "tracking":
             await TrackingUmschalten();
             break;
+        case "mikrofon":
+            await MikrofonUmschalten();
+            break;
     }
 });
 
@@ -78,6 +85,10 @@ Task VerknuepfungAvatar() => Versuchen(() => Astrie.Desktop.Verknuepfung(
 Task VerknuepfungTracking() => Versuchen(() => Astrie.Desktop.Verknuepfung(
     "tracking", tracking ? "Tracking an" : "Face-Tracking", tracking ? "assets/kamera-an.svg" : "assets/kamera.svg",
     tracking ? "Kamera ausschalten" : "Der Avatar folgt deinem Gesicht (Webcam). Kamerabilder bleiben in AstrieOS."));
+
+Task VerknuepfungMikrofon() => Versuchen(() => Astrie.Desktop.Verknuepfung(
+    "mikrofon", mikrofon ? "Lip-Sync an" : "Lip-Sync", mikrofon ? "assets/mikro-an.svg" : "assets/mikro.svg",
+    mikrofon ? "Mikrofon ausschalten" : "Der Mund bewegt sich, wenn du sprichst (Mikrofon). Ton bleibt in AstrieOS."));
 
 async Task SichtbarSetzen(bool an)
 {
@@ -92,10 +103,11 @@ async Task SichtbarSetzen(bool an)
         await ModellLaden();
         sichtbar = an && await Astrie.Avatar.Zeigen(true);
     }
-    if (!sichtbar) tracking = false;
+    if (!sichtbar) tracking = mikrofon = false;
     await Astrie.Speicher.Schreiben("sichtbar", sichtbar);
     await VerknuepfungAvatar();
     await VerknuepfungTracking();
+    await VerknuepfungMikrofon();
     if (sichtbar) await Sagen("zurueck");
 }
 
@@ -115,6 +127,22 @@ async Task TrackingUmschalten()
     await VerknuepfungTracking();
 }
 
+async Task MikrofonUmschalten()
+{
+    if (!mikrofon && !sichtbar) await SichtbarSetzen(true);
+    try
+    {
+        mikrofon = await Astrie.Avatar.Mikrofon(!mikrofon);
+    }
+    catch (AstrieFehler fehler)
+    {
+        mikrofon = false;
+        Astrie.Warn(fehler.Message);
+        await Versuchen(() => Astrie.Untertitel.Zeigen(fehler.Message, 5000, einstellungen.Sprecher));
+    }
+    await VerknuepfungMikrofon();
+}
+
 // ------------------------------------------------------------------ Was die Person in der Avatar-Leiste macht
 
 Astrie.On("avatar.tracking", async daten =>
@@ -125,10 +153,18 @@ Astrie.On("avatar.tracking", async daten =>
     await VerknuepfungTracking();
 });
 
+Astrie.On("avatar.mikrofon", async daten =>
+{
+    var an = daten["aktiv"].Wahr();
+    if (an == mikrofon) return;
+    mikrofon = an;
+    await VerknuepfungMikrofon();
+});
+
 Astrie.On("avatar.sichtbar", async daten =>
 {
     sichtbar = daten["sichtbar"].Wahr();
-    if (!sichtbar) tracking = false;
+    if (!sichtbar) tracking = mikrofon = false;
     await Astrie.Speicher.Schreiben("sichtbar", sichtbar);
     await VerknuepfungAvatar();
 });
