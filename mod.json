@@ -1,0 +1,12 @@
+{
+    "id": "mayo.live2d-avatar",
+    "name": "Live2D Avatar",
+    "version": "1.0.0",
+    "autor": "Mayo-inc",
+    "beschreibung": "Ein Live2D-Modell schwebt über deinem Desktop – wie VTube Studio: folgt der Maus, Face-Tracking per Webcam, reagiert auf Klicks, Kiai und Fenster. Mit Desktop-Verknüpfungen zum Ein-/Ausblenden.",
+    "sprache": "cs",
+    "einstieg": "Live2dAvatar.dll",
+    "erlaubnisse": ["avatar", "kamera", "desktop", "untertitel"],
+    "cover": "cover.svg",
+    "api": 3
+}

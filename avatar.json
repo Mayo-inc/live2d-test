@@ -1,0 +1,20 @@
+{
+    "modell": null,
+    "sprecher": "Avatar",
+    "groesse": 0.55,
+    "klick": {
+        "Head": "TapHead",
+        "Body": "TapBody"
+    },
+    "kiai": {
+        "ausdruck": null,
+        "bewegung": null
+    },
+    "saetze": {
+        "start": ["Hallo! Ich bin wieder da.", "Da bin ich!", "Na, was machen wir heute?"],
+        "klick": ["Hey!", "Hihi, das kitzelt.", "Ja?", "Was gibt's?", "Nicht so fest!"],
+        "kiai": ["Kiai! Los geht's!", "Jetzt wird's laut!", "Volle Power!"],
+        "fenster": ["Oh, was ist das?", "Was machst du da?"],
+        "zurueck": ["Willkommen zurück!", "Da bist du ja wieder."]
+    }
+}
