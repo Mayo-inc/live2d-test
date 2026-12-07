@@ -1,12 +1,12 @@
 {
     "id": "mayo.live2d-avatar",
     "name": "Live2D Avatar",
-    "version": "1.1.0",
+    "version": "1.3.0",
     "autor": "Mayo-inc",
-    "beschreibung": "Ein Live2D-Modell schwebt über deinem Desktop – wie VTube Studio: folgt der Maus, Face-Tracking per Webcam, Lip-Sync übers Mikrofon, reagiert auf Klicks, Kiai und Fenster. Desktop-Verknüpfungen für Avatar, Tracking und Lip-Sync. Modelle: Cubism 3–5 (auch 5.3), nur .moc3, VTube-Studio-Ordner.",
+    "beschreibung": "Live2D-Modell über dem Desktop, wie VTube Studio: Face-Tracking, Lip-Sync, Live-Untertitel (lokal), mehrere eigene Modelle (Alt+M) mit Physik, Toggles und Tracking pro Modell. Reagiert auf Klicks, Kiai, Songs, Erfolge, Schütteln. Auch am Handy. Cubism 3–5.3, .moc3, VTube-Studio-Ordner.",
     "sprache": "cs",
     "einstieg": "Live2dAvatar.dll",
     "erlaubnisse": ["avatar", "kamera", "mikrofon", "desktop", "untertitel"],
     "cover": "cover.svg",
-    "api": 3
+    "api": 4
 }

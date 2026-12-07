@@ -2,6 +2,9 @@
     "modell": null,
     "sprecher": "Avatar",
     "groesse": 0.55,
+    "groesseHandy": 0.4,
+    "tastenkuerzel": "Alt+A",
+    "tastenkuerzelModell": "Alt+M",
     "klick": {
         "Head": "TapHead",
         "Body": "TapBody"
@@ -15,6 +18,9 @@
         "klick": ["Hey!", "Hihi, das kitzelt.", "Ja?", "Was gibt's?", "Nicht so fest!"],
         "kiai": ["Kiai! Los geht's!", "Jetzt wird's laut!", "Volle Power!"],
         "fenster": ["Oh, was ist das?", "Was machst du da?"],
+        "titel": ["Oh, „{titel}“! Gute Wahl.", "{kuenstler}? Das mag ich!", "Den Song kenne ich!"],
+        "erfolg": ["Glückwunsch zu „{name}“!", "Wow, „{name}“ geschafft!", "Erfolg freigeschaltet – stark!"],
+        "schuetteln": ["Waaah, mir wird schwindelig!", "Hööör auf zu schütteln!", "Alles dreht sich…"],
         "zurueck": ["Willkommen zurück!", "Da bist du ja wieder."]
     }
 }

@@ -1,11 +1,14 @@
-// Live2D Avatar – AstrieOS-Mod in C# (API 3).
+// Live2D Avatar – AstrieOS-Mod in C# (API 4).
 //
 // Ein Live2D-Modell schwebt über dem Desktop, wie bei VTube Studio:
 //   - folgt der Maus, mit der Webcam auch deinem Gesicht (Face-Tracking, Kamera-Knopf in der Avatar-Leiste)
 //   - Lip-Sync: mit dem Mikrofon bewegt sich der Mund, wenn du sprichst
 //   - ziehen zum Verschieben, Mausrad für die Größe, eigenes Modell (.zip) über die Avatar-Leiste
-//   - reagiert auf Klicks, osu!-Kiai, neue Fenster und wenn du zurückkommst
-//   - drei Desktop-Verknüpfungen: „Avatar“ (ein-/ausblenden), „Face-Tracking“ (Kamera) und „Lip-Sync“ (Mikrofon)
+//   - reagiert auf Klicks/Antippen, osu!-Kiai, neue Fenster, neue Songs, Erfolge, Schütteln (Handy) und wenn du zurückkommst
+//   - Live-Untertitel: was du sagst, erscheint als Untertitel oder Sprechblase (Erkennung nur auf dem Gerät)
+//   - mehrere eigene Modelle: Alt+M wechselt zum nächsten; Physik, Toggles usw. stellt AstrieOS pro Modell ein
+//   - vier Desktop-Verknüpfungen: „Avatar“ (ein-/ausblenden), „Face-Tracking“ (Kamera), „Lip-Sync“ (Mikrofon)
+//     und „Untertitel“; am Handy (Touch-Oberfläche) werden daraus Apps. Dazu Alt+A (Avatar ein/aus).
 // Was der Avatar sagt und welche Bewegungen er nimmt, steht in avatar.json.
 using System.Text.Json;
 using AstrieOS;
@@ -16,7 +19,10 @@ Wert modell = Wert.Leer;     // Ergebnis von Avatar.Laden / Avatar.Info
 var sichtbar = true;
 var tracking = false;
 var mikrofon = false;
+var untertitel = false;
 var letzteFensterReaktion = DateTime.MinValue;
+var letzteSongReaktion = DateTime.MinValue;
+var letztesSchuetteln = DateTime.MinValue;
 
 bool Geladen() => modell["geladen"].Wahr();
 
@@ -28,19 +34,52 @@ Astrie.On("start", async _ =>
     sichtbar = gespeichert.IstLeer || gespeichert.Wahr();
 
     await ModellLaden();
-    if (Geladen() && (await Astrie.Speicher.Lesen("eingerichtet")).IstLeer)
-    {
-        // Beim allerersten Start die Größe aus avatar.json, danach entscheidet die Person (Mausrad).
-        await Versuchen(() => Astrie.Avatar.Position(groesse: einstellungen.Groesse));
-        await Astrie.Speicher.Schreiben("eingerichtet", true);
-    }
+    await Einrichten();
     if (!sichtbar) await Versuchen(() => Astrie.Avatar.Zeigen(false));
 
     await VerknuepfungAvatar();
     await VerknuepfungTracking();
     await VerknuepfungMikrofon();
+    await VerknuepfungUntertitel();
+    await Versuchen(() => Astrie.Tastenkuerzel(einstellungen.Tastenkuerzel));
+    await Versuchen(() => Astrie.Tastenkuerzel(einstellungen.TastenkuerzelModell));
     if (sichtbar) await Sagen("start");
 });
+
+Astrie.On("tastenkuerzel", async daten =>
+{
+    if (Gleich(daten["kombi"].Text(), einstellungen.TastenkuerzelModell)) await NaechstesModell();
+    else await SichtbarSetzen(!sichtbar);
+});
+
+static bool Gleich(string? a, string b) =>
+    string.Equals(a?.Replace(" ", ""), b.Replace(" ", ""), StringComparison.OrdinalIgnoreCase);
+
+// Alt+M: der Reihe nach durch das Modell der Mod und die eigenen Modelle der Person
+async Task NaechstesModell()
+{
+    if (!sichtbar) await SichtbarSetzen(true);
+    try
+    {
+        if ((await Astrie.Avatar.Modelle()).Elemente().Any()) await Astrie.Avatar.Wechseln("naechstes");
+        else await Astrie.Untertitel.Zeigen("Noch keine eigenen Modelle – über die Avatar-Leiste (Figur-Knopf) hinzufügen.", 4000, einstellungen.Sprecher);
+    }
+    catch (AstrieFehler fehler)
+    {
+        Astrie.Warn(fehler.Message);
+    }
+}
+
+// Beim ersten Modell die Größe aus avatar.json (am Handy kleiner), danach entscheidet die Person
+// (Mausrad, am Handy mit zwei Fingern).
+async Task Einrichten()
+{
+    if (!Geladen() || !(await Astrie.Speicher.Lesen("eingerichtet")).IstLeer) return;
+    var handy = false;
+    try { handy = (await Astrie.TouchInfo())["aktiv"].Wahr(); } catch (AstrieFehler) { /* AstrieOS ohne Touch */ }
+    await Versuchen(() => Astrie.Avatar.Position(groesse: handy ? einstellungen.GroesseHandy : einstellungen.Groesse));
+    await Astrie.Speicher.Schreiben("eingerichtet", true);
+}
 
 async Task ModellLaden()
 {
@@ -75,6 +114,9 @@ Astrie.On("desktop.verknuepfung", async daten =>
         case "mikrofon":
             await MikrofonUmschalten();
             break;
+        case "untertitel":
+            await UntertitelUmschalten();
+            break;
     }
 });
 
@@ -90,6 +132,10 @@ Task VerknuepfungMikrofon() => Versuchen(() => Astrie.Desktop.Verknuepfung(
     "mikrofon", mikrofon ? "Lip-Sync an" : "Lip-Sync", mikrofon ? "assets/mikro-an.svg" : "assets/mikro.svg",
     mikrofon ? "Mikrofon ausschalten" : "Der Mund bewegt sich, wenn du sprichst (Mikrofon). Ton bleibt in AstrieOS."));
 
+Task VerknuepfungUntertitel() => Versuchen(() => Astrie.Desktop.Verknuepfung(
+    "untertitel", untertitel ? "Untertitel an" : "Untertitel", untertitel ? "assets/untertitel-an.svg" : "assets/untertitel.svg",
+    untertitel ? "Live-Untertitel ausschalten" : "Was du sagst, erscheint als Untertitel (Spracherkennung nur auf diesem Gerät)."));
+
 async Task SichtbarSetzen(bool an)
 {
     if (!Geladen() && an) await ModellLaden();
@@ -103,11 +149,12 @@ async Task SichtbarSetzen(bool an)
         await ModellLaden();
         sichtbar = an && await Astrie.Avatar.Zeigen(true);
     }
-    if (!sichtbar) tracking = mikrofon = false;
+    if (!sichtbar) tracking = mikrofon = untertitel = false;
     await Astrie.Speicher.Schreiben("sichtbar", sichtbar);
     await VerknuepfungAvatar();
     await VerknuepfungTracking();
     await VerknuepfungMikrofon();
+    await VerknuepfungUntertitel();
     if (sichtbar) await Sagen("zurueck");
 }
 
@@ -143,6 +190,23 @@ async Task MikrofonUmschalten()
     await VerknuepfungMikrofon();
 }
 
+async Task UntertitelUmschalten()
+{
+    if (!untertitel && !sichtbar) await SichtbarSetzen(true);
+    try
+    {
+        // Das Sprachmodell lädt beim ersten Mal (~45 MB); AstrieOS zeigt dazu selbst einen Hinweis
+        untertitel = await Astrie.Avatar.Untertitel(!untertitel);
+    }
+    catch (AstrieFehler fehler)
+    {
+        untertitel = false;
+        Astrie.Warn(fehler.Message);
+        await Versuchen(() => Astrie.Untertitel.Zeigen(fehler.Message, 5000, einstellungen.Sprecher));
+    }
+    await VerknuepfungUntertitel();
+}
+
 // ------------------------------------------------------------------ Was die Person in der Avatar-Leiste macht
 
 Astrie.On("avatar.tracking", async daten =>
@@ -161,12 +225,24 @@ Astrie.On("avatar.mikrofon", async daten =>
     await VerknuepfungMikrofon();
 });
 
+Astrie.On("avatar.untertitel", async daten =>
+{
+    var an = daten["aktiv"].Wahr();
+    if (an == untertitel) return;
+    untertitel = an;
+    await VerknuepfungUntertitel();
+});
+
 Astrie.On("avatar.sichtbar", async daten =>
 {
     sichtbar = daten["sichtbar"].Wahr();
-    if (!sichtbar) tracking = mikrofon = false;
+    if (!sichtbar) tracking = mikrofon = untertitel = false;
     await Astrie.Speicher.Schreiben("sichtbar", sichtbar);
     await VerknuepfungAvatar();
+    if (sichtbar) return;
+    await VerknuepfungTracking();
+    await VerknuepfungMikrofon();
+    await VerknuepfungUntertitel();
 });
 
 Astrie.On("avatar.modell", async daten =>
@@ -174,6 +250,7 @@ Astrie.On("avatar.modell", async daten =>
     // „eigenes“: die Person hat ein Modell gewählt. „mod“: eigenes entfernt → das aus avatar.json laden.
     if (daten["quelle"].Text() == "mod") await ModellLaden();
     else modell = await Astrie.Avatar.Info();
+    await Einrichten();
     if (Geladen()) await Sagen("start");
 });
 
@@ -210,6 +287,39 @@ Astrie.On("fenster.geoeffnet", async _ =>
     if (zufall.NextDouble() < 0.35) await Sagen("fenster");
 });
 
+Astrie.On("titel", async daten =>
+{
+    // Neuer Song im Mediaplayer: manchmal ein Kommentar, höchstens einmal pro Minute
+    if (!Geladen() || !sichtbar) return;
+    if (DateTime.UtcNow - letzteSongReaktion < TimeSpan.FromMinutes(1) || zufall.NextDouble() > 0.4) return;
+    letzteSongReaktion = DateTime.UtcNow;
+    var titel = daten["titel"].Text("") ?? "";
+    if (titel.Length == 0) return;
+    await Sagen("titel", ("titel", titel), ("kuenstler", daten["kuenstler"].Text("?") ?? "?"));
+});
+
+Astrie.On("erfolg", async daten =>
+{
+    if (!Geladen() || !sichtbar) return;
+    await Versuchen(() => Astrie.Avatar.Parameter(new Dictionary<string, double?> { ["ParamMouthForm"] = 1, ["ParamCheek"] = 1 }, 2500));
+    if (BewegungFuer("kiai") is { } gruppe) await Versuchen(() => Astrie.Avatar.Bewegung(gruppe));
+    await Sagen("erfolg", ("name", daten["name"].Text("?") ?? "?"));
+});
+
+Astrie.On("geschuettelt", async daten =>
+{
+    // Handy kräftig geschüttelt: dem Avatar wird schwindelig
+    if (!Geladen() || !sichtbar || daten["staerke"].Zahl(0) < 30) return;
+    if (DateTime.UtcNow - letztesSchuetteln < TimeSpan.FromSeconds(8)) return;
+    letztesSchuetteln = DateTime.UtcNow;
+    await Versuchen(() => Astrie.Geraet.Vibrieren(40, 60, 40));
+    await Versuchen(() => Astrie.Avatar.Parameter(new Dictionary<string, double?>
+    {
+        ["ParamEyeLOpen"] = 0.2, ["ParamEyeROpen"] = 0.2, ["ParamAngleZ"] = -18, ["ParamBodyAngleZ"] = -8, ["ParamMouthForm"] = -1
+    }, 2200));
+    await Sagen("schuetteln");
+});
+
 Astrie.On("inaktiv", async daten =>
 {
     if (!Geladen()) return;
@@ -236,11 +346,13 @@ string? BewegungFuer(string bereich)
     return andere.Length == 0 ? null : andere[zufall.Next(andere.Length)];
 }
 
-async Task Sagen(string art)
+// Ein zufälliger Satz aus avatar.json; {name} usw. werden durch `werte` ersetzt.
+async Task Sagen(string art, params (string Name, string Wert)[] werte)
 {
     // Ohne Modell redet niemand (nur der Hinweis „Modell wählen“ ist zu sehen)
     if (!sichtbar || !Geladen() || einstellungen.Saetze?.TryGetValue(art, out var saetze) != true || saetze!.Length == 0) return;
     var satz = saetze[zufall.Next(saetze.Length)];
+    foreach (var (name, wert) in werte) satz = satz.Replace($"{{{name}}}", wert);
     var ms = Math.Clamp(satz.Length * 70, 1200, 4000);
     await Versuchen(() => Astrie.Untertitel.Zeigen(satz, ms + 800, einstellungen.Sprecher));
     await Versuchen(() => Astrie.Avatar.Sprechen(ms));
@@ -270,6 +382,9 @@ record Einstellungen(
     string? Modell = null,
     string Sprecher = "Avatar",
     double Groesse = 0.55,
+    double GroesseHandy = 0.4,
+    string Tastenkuerzel = "Alt+A",
+    string TastenkuerzelModell = "Alt+M",
     Dictionary<string, string>? Klick = null,
     KiaiEinstellung? Kiai = null,
     Dictionary<string, string[]>? Saetze = null);

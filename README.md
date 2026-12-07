@@ -4,11 +4,23 @@ Ein Live2D-Modell schwebt über deinem AstrieOS-Desktop, wie bei VTube Studio:
 
 - folgt der Maus, mit **Face-Tracking** per Webcam auch deinem Gesicht (Kopf, Augen, Blick, Brauen, Mund)
 - **Lip-Sync** übers Mikrofon: der Mund bewegt sich, wenn du sprichst
+- **Live-Untertitel**: was du sagst, erscheint Wort für Wort als Untertitel oder Sprechblase (Deutsch/Englisch,
+  Spracherkennung nur auf deinem Gerät; das Sprachmodell lädt beim ersten Mal ~45 MB)
+- **mehrere eigene Modelle**: im Modell-Menü der Leiste hinzufügen, wechseln, löschen – oder **Alt+M** für das nächste
+- **Einstellungen pro Modell** (Zahnrad in der Leiste): Physik (Stärke, Wind), **Toggles** für Ausdrücke und
+  Parameter mit eigenen Tastenkürzeln (VTube-Studio-Hotkeys werden übernommen), Tracking- und Lip-Sync-Feinheiten,
+  Idle/Atmen/Blinzeln, Spiegeln, Drehung, Deckkraft
 - **ziehen** zum Verschieben, **Mausrad** für die Größe, kleine Leiste für Kamera, Kalibrieren, eigenes Modell, Ausblenden
-- reagiert auf **Klicks**, osu!-**Kiai**, neue **Fenster** und wenn du **zurückkommst** (mit Untertiteln + Mundbewegung)
-- drei **Desktop-Verknüpfungen**: „Avatar“ (ein-/ausblenden), „Face-Tracking“ (Kamera) und „Lip-Sync“ (Mikrofon)
+- **am Handy** (Touch-Oberfläche): antippen zeigt die Leiste, mit einem Finger ziehen, mit zwei Fingern die Größe ändern;
+  startet dort kleiner (`groesseHandy`)
+- reagiert auf **Klicks**, osu!-**Kiai**, neue **Fenster**, neue **Songs**, **Erfolge**, **Schütteln** (Handy, mit
+  Vibration) und wenn du **zurückkommst** (mit Untertiteln + Mundbewegung)
+- vier **Desktop-Verknüpfungen**: „Avatar“ (ein-/ausblenden), „Face-Tracking“ (Kamera), „Lip-Sync“ (Mikrofon) und
+  „Untertitel“ – am Handy erscheinen sie als Apps
+- Tastenkürzel **Alt+A**: Avatar ein-/ausblenden, **Alt+M**: nächstes Modell (in `avatar.json` änderbar)
 
-Braucht AstrieOS mit Mod-API **3** (`astrie.avatar`, `astrie.desktop`).
+Braucht AstrieOS mit Mod-API **4** und dem Avatar-Stand mit Modell-Bibliothek und Live-Untertiteln
+(`astrie.avatar.wechseln`, `astrie.avatar.untertitel`).
 
 ### Bauen
 
@@ -30,11 +42,12 @@ Eigenes Modell mitliefern: siehe `modell/LIES-MICH.md`.
 
 ### Anpassen
 
-`avatar.json`: Modell im Paket, Sprechername, Startgröße, welche Bewegung beim Klick auf welchen Bereich,
-Kiai-Ausdruck/-Bewegung und die Sätze. Code: `Program.cs`.
+`avatar.json`: Modell im Paket, Sprechername, Startgröße (Desktop und Handy), Tastenkürzel (`tastenkuerzel`,
+`tastenkuerzelModell`), welche Bewegung beim
+Klick auf welchen Bereich, Kiai-Ausdruck/-Bewegung und die Sätze (`{titel}`, `{kuenstler}` und `{name}` werden ersetzt). Code: `Program.cs`.
 
 ### Erlaubnisse
 
 `avatar` (Modell zeigen), `kamera` (Face-Tracking – Kamerabilder bleiben in AstrieOS, die Mod bekommt sie nie),
-`mikrofon` (Lip-Sync – nur die Lautstärke bewegt den Mund, kein Ton geht an die Mod),
+`mikrofon` (Lip-Sync und Live-Untertitel – die Erkennung läuft in AstrieOS, weder Ton noch Text gehen an die Mod),
 `desktop` (Verknüpfungen), `untertitel` (Sprechblasen).
